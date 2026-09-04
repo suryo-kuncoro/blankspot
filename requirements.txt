@@ -1,0 +1,7 @@
+geopandas>=0.14
+shapely>=2.0
+fiona>=1.9
+pyogrio>=0.7
+pyproj>=3.6
+numpy>=1.24
+pyinstaller>=6.0
