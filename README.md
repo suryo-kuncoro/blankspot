@@ -30,12 +30,12 @@ blankspot-app/
 |---|---|
 | **AOI Polygon** | batas blok/plantation |
 | **Tree Point** | titik pohon sawit |
-| **Infrastructure buffer (Optional)** | garis jalan/sungai; kalau kosong, Stage 1 dilewati dan hanya 2 parameter yang dipakai |
+| **Infrastructure buffer (Optional)** | **polygon** jalan/sungai; kalau kosong, Stage 1 dilewati |
 
 | Parameter (Adjust Parameter) | Keterangan |
 |---|---|
 | **Distance Trees (m)** | jarak antar pohon |
-| **Infrastructure buffer (Optional) (m)** | aktif hanya bila layer infrastruktur diisi |
+| **Infrastructure buffer (Optional) (m)** | default 3; muncul otomatis hanya saat polygon infrastruktur diisi, polygon di-buffer sebesar nilai ini lalu di-erase dari AOI |
 | **Minimum Area Detected (m²)** | luas minimum polygon blankspot |
 
 Nilai turunan otomatis dari Distance Trees:
@@ -47,7 +47,7 @@ Nilai turunan otomatis dari Distance Trees:
 
 ## Alur 5 stage
 
-1. (Opsional) Buffer infrastruktur → erase dari AOI → `aoi_erased`
+1. (Opsional) Buffer polygon infrastruktur → erase dari AOI → `aoi_erased`
 2. Buffer tree point → erase dari `aoi_erased` → `blankspot1`
 3. Shrink → grow → explode multipart → `blankspot2`
 4. Smoothing → hitung luas → filter Minimum Area Detected → `blankspot3`
@@ -113,3 +113,31 @@ tinggal disalin ke PC lain tanpa instalasi Python maupun ArcGIS.
 Default disimpan sebagai GeoPackage (`.gpkg`) — satu file, tidak ada batas
 panjang nama field seperti Shapefile. Bisa juga dipilih `.shp` langsung
 dari dialog **Save As**.
+
+## Peringatan Windows saat pertama kali dibuka ("Unknown publisher")
+
+Saat `.exe` pertama kali dijalankan, Windows SmartScreen bisa menampilkan
+**"Windows protected your PC / Unknown publisher"**. Ini terjadi karena
+`.exe` belum ditandatangani sertifikat code signing, bukan karena ada masalah
+pada aplikasinya.
+
+**Cara user membukanya:** klik **More info → Run anyway**. Atau klik kanan file
+`.exe` → **Properties** → centang **Unblock** → OK (lakukan sebelum membuka).
+
+**Solusi permanen (di sisi developer):**
+
+1. Beli sertifikat code signing (OV atau EV) atas nama Fawaid Corp.
+   Sertifikat EV langsung menghilangkan peringatan; OV butuh reputasi
+   download yang terbentuk seiring waktu.
+2. Ubah file `.pfx` jadi base64, lalu simpan di GitHub **Settings → Secrets and
+   variables → Actions** dengan nama `CODESIGN_PFX_BASE64` dan
+   `CODESIGN_PFX_PASSWORD`. Workflow `build.yml` otomatis menandatangani exe
+   saat secret tersedia (tanpa secret, step ini dilewati).
+
+Metadata exe (`version_info.txt`) sudah mengisi **Company = Fawaid Corp.**,
+nama produk, dan versi di Properties → Details. Ini membuat file tampak
+profesional, tetapi **tidak** menghilangkan peringatan SmartScreen. Hanya
+code signing yang menghilangkannya.
+
+Untuk update versi, ubah angka `1.0.0.0` di `version_info.txt` sebelum
+membuat tag baru.
