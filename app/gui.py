@@ -177,17 +177,21 @@ class BlankspotApp(tk.Tk):
         self.point_picker = LayerPicker(input_frame, "Tree Point", "Point")
         self.point_picker.pack(fill="x", padx=6, pady=4)
         self.infra_picker = LayerPicker(input_frame, "Infrastructure buffer (Optional)", "Polygon",
-                                        optional=True)
+                                        optional=True, on_change=self._toggle_infra)
         self.infra_picker.pack(fill="x", padx=6, pady=4)
 
         # ---- Parameter ----
         param_frame = ttk.LabelFrame(self, text="Adjust Parameter")
         param_frame.pack(fill="x", **pad)
         self.distance_var = tk.StringVar(value="10")
+        self.infra_buf_var = tk.StringVar(value="3")
         self.min_area_var = tk.StringVar(value="50")
 
         self._param_row(param_frame, 0, "Distance Trees (m)", self.distance_var)
-        self._param_row(param_frame, 1, "Minimum Area Detected (m²)", self.min_area_var)
+        self.infra_label, self.infra_entry = self._param_row(
+            param_frame, 1, "Infrastructure buffer (Optional) (m)", self.infra_buf_var)
+        self._param_row(param_frame, 2, "Minimum Area Detected (m²)", self.min_area_var)
+        self._toggle_infra()
 
         # ---- Output ----
         output_frame = ttk.LabelFrame(self, text="Output")
@@ -219,10 +223,20 @@ class BlankspotApp(tk.Tk):
                   font=("Segoe UI", 8), foreground="#888").pack(side="right")
 
     def _param_row(self, parent, row, label, var):
-        ttk.Label(parent, text=label, width=34).grid(row=row, column=0, sticky="w", padx=6, pady=3)
+        label_widget = ttk.Label(parent, text=label, width=34)
+        label_widget.grid(row=row, column=0, sticky="w", padx=6, pady=3)
         entry = ttk.Entry(parent, textvariable=var, width=12)
         entry.grid(row=row, column=1, sticky="w")
-        return entry
+        return label_widget, entry
+
+    def _toggle_infra(self):
+        """Isian Infrastructure buffer (m) muncul otomatis saat layer infrastruktur dipilih."""
+        if self.infra_picker.path:
+            self.infra_label.grid()
+            self.infra_entry.grid()
+        else:
+            self.infra_label.grid_remove()
+            self.infra_entry.grid_remove()
 
     def _browse_output(self):
         path = filedialog.asksaveasfilename(
@@ -252,13 +266,16 @@ class BlankspotApp(tk.Tk):
         try:
             distance = self._num(self.distance_var.get(), "Distance Trees")
             min_area = self._num(self.min_area_var.get(), "Minimum Area Detected")
-            if distance <= 0 or min_area < 0:
+            infra_buf = 0.0
+            if self.infra_picker.path:
+                infra_buf = self._num(self.infra_buf_var.get(), "Infrastructure buffer")
+            if distance <= 0 or min_area < 0 or infra_buf < 0:
                 raise ValueError("Parameter tidak boleh bernilai negatif/nol.")
         except ValueError as exc:
             messagebox.showwarning("Parameter tidak valid", str(exc))
             return
 
-        cfg = BlankspotConfig(distance_trees_m=distance, min_area_m2=min_area)
+        cfg = BlankspotConfig(distance_trees_m=distance, infra_buffer_m=infra_buf, min_area_m2=min_area)
 
         self.run_btn["state"] = "disabled"
         self.progress.start(12)

@@ -7,9 +7,10 @@ Output : polygon blankspot (areal kosong potensi sisip)
 
 Parameter yang diatur user:
     - Distance Trees (m)              : jarak antar pohon
+    - Infrastructure buffer (m)       : opsional, hanya bila polygon infrastruktur diisi
     - Minimum Area Detected (m2)
-Infrastructure buffer (opsional) berupa POLYGON (jalan/sungai yang sudah di-buffer),
-langsung di-erase dari AOI tanpa parameter jarak tambahan.
+Infrastructure buffer (opsional) berupa POLYGON (jalan/sungai); polygon di-buffer
+sebesar Infrastructure buffer (m), default 3, lalu di-erase dari AOI.
 
 Nilai turunan otomatis dari Distance Trees:
     - buffer titik = Distance Trees / 2
@@ -18,7 +19,7 @@ Nilai turunan otomatis dari Distance Trees:
 Iterasi smoothing tetap 2 (tidak ditampilkan di GUI).
 
 Alur:
-    1. (opsional) erase polygon infrastruktur dari AOI      -> aoi_erased
+    1. (opsional) buffer polygon infrastruktur -> erase dari AOI -> aoi_erased
     2. buffer titik -> erase dari aoi_erased                    -> blankspot1
     3. shrink (-) -> grow (+) -> explode multipart              -> blankspot2
     4. smoothing -> hitung luas -> filter luas minimum          -> blankspot3
@@ -41,6 +42,7 @@ GROW_REDUCTION_M = 0.30    # grow = buffer titik - 30 cm
 @dataclass
 class BlankspotConfig:
     distance_trees_m: float = 10.0
+    infra_buffer_m: float = 3.0   # hanya dipakai bila polygon infrastruktur diisi
     min_area_m2: float = 50.0
     smooth_iterations: int = SMOOTH_ITERATIONS
 
@@ -106,8 +108,11 @@ def _check_geom(gdf, expected, name):
 # ------------------------------------------------------------
 # STAGES
 # ------------------------------------------------------------
-def stage1_erase_infrastructure(aoi, infra):
-    erased = unary_union(aoi.geometry).difference(unary_union(infra.geometry))
+def stage1_erase_infrastructure(aoi, infra, buffer_m):
+    infra_geom = unary_union(infra.geometry)
+    if buffer_m > 0:
+        infra_geom = infra_geom.buffer(buffer_m)
+    erased = unary_union(aoi.geometry).difference(infra_geom)
     return gpd.GeoDataFrame(geometry=[erased], crs=aoi.crs)
 
 
@@ -164,7 +169,7 @@ def run_pipeline(
     emit(f"  -> grow                : +{cfg.grow_m:g} m (buffer - {GROW_REDUCTION_M:g} m)")
     emit(f"Smoothing iterations     : {cfg.smooth_iterations} (default)")
     emit(f"Minimum Area Detected    : {cfg.min_area_m2:g} m2")
-    emit(f"Infrastructure buffer    : {'polygon dipakai langsung (erase dari AOI)' if use_infra else 'tidak dipakai (layer kosong)'}")
+    emit(f"Infrastructure buffer    : {f'{cfg.infra_buffer_m:g} m (polygon di-buffer lalu di-erase dari AOI)' if use_infra else 'tidak dipakai (layer kosong)'}")
 
     emit("=== MEMBACA DATA ===")
     aoi = load_layer(aoi_path, aoi_layer)
@@ -188,9 +193,9 @@ def run_pipeline(
     # STAGE 1
     emit("=== STAGE 1: Erase infrastruktur dari AOI ===")
     if infra is not None:
-        aoi_erased = stage1_erase_infrastructure(aoi, infra)
-        emit(f"Erase {len(infra)} polygon infrastruktur ({_area_ha(infra):,.2f} ha) -> luas AOI tersisa "
-             f"{_area_ha(aoi_erased):,.2f} ha")
+        aoi_erased = stage1_erase_infrastructure(aoi, infra, cfg.infra_buffer_m)
+        emit(f"{len(infra)} polygon infrastruktur ({_area_ha(infra):,.2f} ha) di-buffer "
+             f"{cfg.infra_buffer_m:g} m lalu di-erase -> luas AOI tersisa {_area_ha(aoi_erased):,.2f} ha")
     else:
         aoi_erased = gpd.GeoDataFrame(geometry=[unary_union(aoi.geometry)], crs=aoi.crs)
         emit("Dilewati (Infrastructure buffer tidak diisi) — AOI dipakai utuh")
