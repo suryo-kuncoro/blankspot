@@ -9,6 +9,10 @@ on:
 jobs:
   build-windows:
     runs-on: windows-latest
+    env:
+      # Opsional: isi di Settings > Secrets and variables > Actions untuk code signing
+      CODESIGN_PFX_BASE64: ${{ secrets.CODESIGN_PFX_BASE64 }}
+      CODESIGN_PFX_PASSWORD: ${{ secrets.CODESIGN_PFX_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +31,7 @@ jobs:
         run: >
           pyinstaller --onefile --windowed --name BlankspotDetection
           --icon app/assets/icon.ico
+          --version-file version_info.txt
           --add-data "app/assets;app/assets"
           --collect-all fiona
           --collect-all pyogrio
@@ -34,6 +39,17 @@ jobs:
           --collect-all shapely
           --collect-all geopandas
           main.py
+
+      - name: Sign EXE (otomatis, hanya jika sertifikat code signing tersedia)
+        if: env.CODESIGN_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          [IO.File]::WriteAllBytes("codesign.pfx", [Convert]::FromBase64String($env:CODESIGN_PFX_BASE64))
+          $signtool = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\signtool.exe" |
+                       Sort-Object FullName | Select-Object -Last 1).FullName
+          & $signtool sign /f codesign.pfx /p $env:CODESIGN_PFX_PASSWORD /fd sha256 `
+            /tr http://timestamp.digicert.com /td sha256 dist\BlankspotDetection.exe
+          Remove-Item codesign.pfx
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
