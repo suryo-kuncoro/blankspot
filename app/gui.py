@@ -176,7 +176,7 @@ class BlankspotApp(tk.Tk):
         self.aoi_picker.pack(fill="x", padx=6, pady=4)
         self.point_picker = LayerPicker(input_frame, "Tree Point", "Point")
         self.point_picker.pack(fill="x", padx=6, pady=4)
-        self.infra_picker = LayerPicker(input_frame, "Infrastructure buffer (Optional)", "Line",
+        self.infra_picker = LayerPicker(input_frame, "Infrastructure buffer (Optional)", "Polygon",
                                         optional=True, on_change=self._toggle_infra)
         self.infra_picker.pack(fill="x", padx=6, pady=4)
 
