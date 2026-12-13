@@ -176,7 +176,7 @@ def run_pipeline(
     infra = None
     if use_infra:
         infra = load_layer(infra_path, infra_layer)
-        emit(f"Infrastructure: {len(infra)} fitur | {_check_geom(infra, 'Line', 'Infrastructure')} | CRS {infra.crs}")
+        emit(f"Infrastructure: {len(infra)} fitur | {_check_geom(infra, 'Polygon', 'Infrastructure')} | CRS {infra.crs}")
 
     original_crs = aoi.crs
     aoi = ensure_projected(aoi)
