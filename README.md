@@ -1,4 +1,4 @@
-# Blankspot Detection - Kebun Sawit
+# Blankspot Detection - Plantation
 
 Aplikasi desktop portabel untuk mendeteksi otomatis areal kosong (blankspot)
 yang berpotensi untuk sisip pada blok kebun sawit. Berjalan sepenuhnya
@@ -24,16 +24,37 @@ blankspot-app/
 └── .github/workflows/build.yml   # auto-build .exe via GitHub Actions
 ```
 
-## Alur 5 stage (sama seperti spesifikasi awal)
+## Input & parameter
 
-1. Buffer jalan/sungai → erase dari AOI → `aoi_erased`
-2. Buffer titik sawit → erase dari `aoi_erased` → `blankspot1`
-3. Shrink (buffer negatif) → grow (buffer positif) → explode multipart → `blankspot2`
-4. Smoothing (Chaikin) → hitung luas → filter luas minimal → `blankspot3`
+| Input | Keterangan |
+|---|---|
+| **AOI Polygon** | batas blok/plantation |
+| **Tree Point** | titik pohon sawit |
+| **Infrastructure buffer (Optional)** | garis jalan/sungai; kalau kosong, Stage 1 dilewati dan hanya 2 parameter yang dipakai |
+
+| Parameter (Adjust Parameter) | Keterangan |
+|---|---|
+| **Distance Trees (m)** | jarak antar pohon |
+| **Infrastructure buffer (Optional) (m)** | aktif hanya bila layer infrastruktur diisi |
+| **Minimum Area Detected (m²)** | luas minimum polygon blankspot |
+
+Nilai turunan otomatis dari Distance Trees:
+
+- buffer tree point = Distance Trees ÷ 2
+- shrink = buffer tree point
+- grow = buffer tree point − 0,30 m
+- iterasi smoothing = 2 (tetap, tidak ditampilkan)
+
+## Alur 5 stage
+
+1. (Opsional) Buffer infrastruktur → erase dari AOI → `aoi_erased`
+2. Buffer tree point → erase dari `aoi_erased` → `blankspot1`
+3. Shrink → grow → explode multipart → `blankspot2`
+4. Smoothing → hitung luas → filter Minimum Area Detected → `blankspot3`
 5. Identity dengan AOI → `blankspot_final`
 
-Semua jarak buffer, iterasi smoothing, dan luas minimal bisa diatur langsung
-dari GUI.
+Tombol **Running Program** menampilkan log detail per tahap (parameter turunan,
+jumlah fitur, CRS, luas tiap tahap, polygon lolos/dibuang, waktu proses).
 
 ## Menjalankan dari source (dev/testing)
 
@@ -84,11 +105,11 @@ tinggal disalin ke PC lain tanpa instalasi Python maupun ArcGIS.
 
 - Shapefile (`.shp`)
 - File Geodatabase (`.gdb`) — dibaca read-only lewat driver `OpenFileGDB`
-  bawaan GDAL (via `fiona`), tanpa perlu ArcGIS terpasang. Saat memilih
-  `.gdb` di GUI, daftar layer di dalamnya otomatis muncul di dropdown.
+  bawaan GDAL (via `fiona`), tanpa perlu ArcGIS terpasang. Tombol `.gdb` membuka
+  dialog daftar feature class di dalam geodatabase (dengan tipe geometri) untuk dipilih.
 
 ## Output
 
 Default disimpan sebagai GeoPackage (`.gpkg`) — satu file, tidak ada batas
 panjang nama field seperti Shapefile. Bisa juga dipilih `.shp` langsung
-dari dialog Save.
+dari dialog **Save As**.
